@@ -208,11 +208,11 @@ function loadWorkstations() {
     } else {
         // 初始化示例数据
         workstations = [
-            { id: 'A01', status: '空闲', user: '', dept: '', x: 100, y: 100, updatedAt: new Date().toISOString() },
-            { id: 'A02', status: '占用', user: '张三', dept: '技术部', x: 150, y: 100, updatedAt: new Date().toISOString() },
-            { id: 'A03', status: '维护中', user: '', dept: '', x: 200, y: 100, updatedAt: new Date().toISOString() },
-            { id: 'B01', status: '空闲', user: '', dept: '', x: 100, y: 150, updatedAt: new Date().toISOString() },
-            { id: 'B02', status: '占用', user: '李四', dept: '产品部', x: 150, y: 150, updatedAt: new Date().toISOString() }
+            { id: '1', status: '空闲', user: '', dept: '', x: 100, y: 100, updatedAt: new Date().toISOString() },
+            { id: '2', status: '占用', user: '张三', dept: '技术部', x: 150, y: 100, updatedAt: new Date().toISOString() },
+            { id: '3', status: '维护中', user: '', dept: '', x: 200, y: 100, updatedAt: new Date().toISOString() },
+            { id: '4', status: '空闲', user: '', dept: '', x: 100, y: 150, updatedAt: new Date().toISOString() },
+            { id: '5', status: '占用', user: '李四', dept: '产品部', x: 150, y: 150, updatedAt: new Date().toISOString() }
         ];
         saveWorkstations();
     }
@@ -620,15 +620,21 @@ function deleteWorkstationFromTable(id) {
 // 显示工位模态框
 function showWorkstationModal(workstation = null) {
     selectedWorkstation = workstation;
-    
+    const isReadonly = !isAdmin;
     if (workstation) {
-        // 编辑模式
-        elements.modalTitle.textContent = '编辑工位';
+        // 编辑/查看模式
+        elements.modalTitle.textContent = isReadonly ? '工位详情' : '编辑工位';
         elements.wsId.value = workstation.id;
         elements.wsStatus.value = workstation.status;
         elements.wsUser.value = workstation.user;
         elements.wsDept.value = workstation.dept;
         elements.wsId.disabled = true; // 工位编号不可编辑
+        // 只读控制
+        elements.wsStatus.disabled = isReadonly;
+        elements.wsUser.disabled = isReadonly;
+        elements.wsDept.disabled = isReadonly;
+        // 保存按钮权限
+        elements.modalSave.style.display = isReadonly ? 'none' : '';
     } else {
         // 添加模式
         elements.modalTitle.textContent = '添加工位';
@@ -637,8 +643,11 @@ function showWorkstationModal(workstation = null) {
         elements.wsUser.value = '';
         elements.wsDept.value = '';
         elements.wsId.disabled = false;
+        elements.wsStatus.disabled = false;
+        elements.wsUser.disabled = false;
+        elements.wsDept.disabled = false;
+        elements.modalSave.style.display = '';
     }
-    
     elements.workstationModal.classList.add('show');
 }
 

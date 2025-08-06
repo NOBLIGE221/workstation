@@ -517,13 +517,14 @@ body {
 }
 
 .status-occupied {
-    background: #ffebee;
-    color: #c62828;
-}
-
-.status-maintenance {
     background: #fff3e0;
     color: #ef6c00;
+}
+
+
+.status-maintenance {
+    background: #ffebee;
+    color: #c62828;
 }
 
 .table-actions {
