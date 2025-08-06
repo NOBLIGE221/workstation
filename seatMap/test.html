@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>地图功能测试</title>
+    <style>
+        .test-container {
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+        }
+        
+        .map-wrapper {
+            position: relative;
+            background: white;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            cursor: grab;
+            max-width: 90%;
+            max-height: 80vh;
+            margin: 20px auto;
+        }
+        
+        .floor-plan {
+            width: 100%;
+            height: auto;
+            display: block;
+            max-width: 100%;
+            max-height: 600px;
+            object-fit: contain;
+        }
+        
+        .workstation-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            transition: transform 0.3s ease;
+        }
+        
+        .workstation {
+            position: absolute;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            pointer-events: auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 4px;
+            font-weight: bold;
+            color: white;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+            /* 工位点保持固定大小，不受缩放影响 */
+            transform-origin: center;
+            transform: scale(1);
+        }
+        
+        .workstation.free {
+            background: linear-gradient(135deg, #4CAF50, #45a049);
+        }
+        
+        .workstation.occupied {
+            background: linear-gradient(135deg, #FF5722, #f4511e);
+        }
+        
+        .workstation.maintenance {
+            background: linear-gradient(135deg, #FF9800, #f57c00);
+        }
+        
+        .controls {
+            text-align: center;
+            margin: 20px 0;
+        }
+        
+        .btn {
+            padding: 10px 20px;
+            margin: 0 5px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            background: #667eea;
+            color: white;
+            font-weight: 600;
+        }
+        
+        .btn:hover {
+            background: #5a6fd8;
+        }
+    </style>
+</head>
+<body style="background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%); margin: 0; padding: 20px;">
+    <div class="test-container">
+        <h1>地图功能测试</h1>
+        <p>测试背景图固定和工位点击定位功能</p>
+        
+        <div class="controls">
+            <button class="btn" onclick="toggleEditMode()">切换编辑模式</button>
+            <button class="btn" onclick="resetView()">重置视图</button>
+            <button class="btn" onclick="clearWorkstations()">清除工位</button>
+        </div>
+        
+        <div class="map-wrapper" id="mapWrapper">
+            <img src="images/平面工位图.jpg" alt="平面工位图" id="floorPlan" class="floor-plan">
+            <div class="workstation-overlay" id="workstationOverlay"></div>
+        </div>
+        
+        <div style="margin-top: 20px;">
+            <h3>测试说明：</h3>
+            <ul>
+                <li>点击"切换编辑模式"进入编辑模式</li>
+                <li>在编辑模式下点击地图任意位置添加工位</li>
+                <li>工位图标已调整为20px大小</li>
+                <li>背景图保持固定，只有工位覆盖层可以缩放和平移</li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        let isEditMode = false;
+        let currentZoom = 1;
+        let mapOffset = { x: 0, y: 0 };
+        let workstations = [];
+        
+        const mapWrapper = document.getElementById('mapWrapper');
+        const floorPlan = document.getElementById('floorPlan');
+        const workstationOverlay = document.getElementById('workstationOverlay');
+        
+        // 设置地图交互
+        function setupMapInteractions() {
+            let isDragging = false;
+            let startX, startY, startOffsetX, startOffsetY;
+            
+            // 鼠标滚轮缩放 - 仅缩放工位覆盖层，不缩放背景图
+            mapWrapper.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                const delta = e.deltaY > 0 ? 0.9 : 1.1;
+                zoomWorkstationOverlay(delta);
+            });
+            
+            // 鼠标拖拽 - 仅拖拽工位覆盖层，不拖拽背景图
+            mapWrapper.addEventListener('mousedown', (e) => {
+                if (e.target === floorPlan || e.target === workstationOverlay) {
+                    isDragging = true;
+                    startX = e.clientX;
+                    startY = e.clientY;
+                    startOffsetX = mapOffset.x;
+                    startOffsetY = mapOffset.y;
+                    mapWrapper.style.cursor = 'grabbing';
+                }
+            });
+            
+            document.addEventListener('mousemove', (e) => {
+                if (isDragging) {
+                    const deltaX = e.clientX - startX;
+                    const deltaY = e.clientY - startY;
+                    mapOffset.x = startOffsetX + deltaX;
+                    mapOffset.y = startOffsetY + deltaY;
+                    updateWorkstationOverlayTransform();
+                }
+            });
+            
+            document.addEventListener('mouseup', () => {
+                isDragging = false;
+                mapWrapper.style.cursor = 'grab';
+            });
+            
+            // 编辑模式下的点击添加工位
+            mapWrapper.addEventListener('click', (e) => {
+                if (isEditMode && e.target === floorPlan) {
+                    const floorPlanRect = floorPlan.getBoundingClientRect();
+                    
+                    // 计算相对于背景图的准确位置，考虑缩放和偏移
+                    const x = (e.clientX - floorPlanRect.left - mapOffset.x) / currentZoom;
+                    const y = (e.clientY - floorPlanRect.top - mapOffset.y) / currentZoom;
+                    
+                    addWorkstationAtPosition(x, y);
+                }
+            });
+        }
+        
+        // 缩放背景图（工位点保持固定大小）
+        function zoomWorkstationOverlay(factor) {
+            currentZoom *= factor;
+            currentZoom = Math.max(0.5, Math.min(3, currentZoom));
+            // 只缩放背景图，工位点保持固定大小
+            floorPlan.style.transform = `scale(${currentZoom})`;
+            updateWorkstationOverlayTransform();
+        }
+        
+        // 重置地图视图
+        function resetView() {
+            currentZoom = 1;
+            mapOffset = { x: 0, y: 0 };
+            // 重置背景图缩放
+            floorPlan.style.transform = 'none';
+            updateWorkstationOverlayTransform();
+        }
+        
+        // 更新工位覆盖层变换（背景图保持固定）
+        function updateWorkstationOverlayTransform() {
+            // 保持背景图的缩放状态
+            if (currentZoom !== 1) {
+                floorPlan.style.transform = `scale(${currentZoom})`;
+            }
+            // 工位覆盖层只进行平移，不进行缩放
+            workstationOverlay.style.transform = `translate(${mapOffset.x}px, ${mapOffset.y}px)`;
+        }
+        
+        // 切换编辑模式
+        function toggleEditMode() {
+            isEditMode = !isEditMode;
+            mapWrapper.style.cursor = isEditMode ? 'crosshair' : 'grab';
+            alert(isEditMode ? '已进入编辑模式，点击地图添加工位' : '已退出编辑模式');
+        }
+        
+        // 在指定位置添加工位
+        function addWorkstationAtPosition(x, y) {
+            // 确保位置在合理范围内
+            const maxX = floorPlan.offsetWidth;
+            const maxY = floorPlan.offsetHeight;
+            
+            const clampedX = Math.max(10, Math.min(x, maxX - 10));
+            const clampedY = Math.max(10, Math.min(y, maxY - 10));
+            
+            const newId = `WS${workstations.length + 1}`;
+            const newWorkstation = {
+                id: newId,
+                status: '空闲',
+                x: clampedX,
+                y: clampedY
+            };
+            
+            workstations.push(newWorkstation);
+            renderWorkstations();
+            console.log(`已添加工位 ${newId} 在位置 (${clampedX}, ${clampedY})`);
+        }
+        
+        // 渲染工位
+        function renderWorkstations() {
+            workstationOverlay.innerHTML = '';
+            
+            workstations.forEach(ws => {
+                const workstation = document.createElement('div');
+                workstation.className = `workstation ${ws.status === '空闲' ? 'free' : ws.status === '占用' ? 'occupied' : 'maintenance'}`;
+                workstation.style.left = `${ws.x}px`;
+                workstation.style.top = `${ws.y}px`;
+                workstation.textContent = ws.id;
+                
+                workstationOverlay.appendChild(workstation);
+            });
+        }
+        
+        // 清除工位
+        function clearWorkstations() {
+            workstations = [];
+            renderWorkstations();
+        }
+        
+        // 初始化
+        floorPlan.onload = () => {
+            updateWorkstationOverlayTransform();
+        };
+        
+        setupMapInteractions();
+    </script>
+</body>
+</html> 

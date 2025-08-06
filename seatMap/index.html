@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>玖治智能工位管理看板系统</title>
+    <link rel="stylesheet" href="styles.css">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body>
+    <!-- 导航栏 -->
+    <nav class="navbar">
+        <div class="nav-container">
+            <div class="nav-logo">
+                <i class="fas fa-map-marked-alt"></i>
+                <span>玖治智能工位管理看板</span>
+            </div>
+            <div class="nav-tabs">
+                <button class="nav-tab active" data-tab="map">
+                    <i class="fas fa-map"></i>
+                    工位地图
+                </button>
+                <button class="nav-tab" data-tab="admin">
+                    <i class="fas fa-cogs"></i>
+                    数据管理
+                </button>
+            </div>
+            <div class="nav-user">
+                <button class="user-btn" id="userBtn">
+                    <i class="fas fa-user"></i>
+                    <span id="userName">普通用户</span>
+                </button>
+                <div class="user-dropdown" id="userDropdown">
+                    <button class="dropdown-item" id="toggleAdmin">
+                        <i class="fas fa-user-shield"></i>
+                        切换管理员模式
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- 主要内容区域 -->
+    <main class="main-content">
+        <!-- 工位地图模块 -->
+        <div class="module-container active" id="mapModule">
+            <div class="map-header">
+                <div class="search-container">
+                    <div class="search-box">
+                        <i class="fas fa-search"></i>
+                        <input type="text" id="searchInput" placeholder="搜索工位编号、姓名或部门...">
+                        <button class="search-btn" id="searchBtn">搜索</button>
+                    </div>
+                    <div class="filter-container">
+                        <select id="statusFilter">
+                            <option value="">全部状态</option>
+                            <option value="空闲">空闲</option>
+                            <option value="占用">占用</option>
+                            <option value="维护中">维护中</option>
+                        </select>
+                        <select id="deptFilter">
+                            <option value="">全部部门</option>
+                            <option value="市场部">市场部</option>
+                            <option value="供应链部">供应链部</option>
+                            <option value="财务法务部">财务法务部</option>
+                            <option value="人力资源部">人力资源部</option>
+                            <option value="外部合作项目组">外部合作项目组</option>
+                            <option value="研发部">研发部</option>
+                            <option value="行政及信息服务部">行政及信息服务部</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="map-controls">
+                    
+                    <button class="control-btn" id="resetView" title="重置视图">
+                        <i class="fas fa-home"></i>
+                    </button>
+                    <button class="control-btn admin-only" id="editMode" title="编辑模式">
+                        <i class="fas fa-edit"></i>
+                    </button>
+                </div>
+            </div>
+            
+            <div class="map-container">
+                <div class="map-wrapper" id="mapWrapper">
+                    <img src="images/平面工位图.jpg" alt="平面工位图" id="floorPlan" class="floor-plan">
+                    <div class="workstation-overlay" id="workstationOverlay"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 数据管理模块 -->
+        <div class="module-container" id="adminModule">
+            <div class="admin-header">
+                <h2>工位数据管理</h2>
+                <div class="admin-actions">
+                    <button class="action-btn" id="addWorkstation">
+                        <i class="fas fa-plus"></i>
+                        添加工位
+                    </button>
+                    <button class="action-btn" id="importData">
+                        <i class="fas fa-upload"></i>
+                        导入数据
+                    </button>
+                    <button class="action-btn" id="exportDataAdmin">
+                        <i class="fas fa-download"></i>
+                        导出数据
+                    </button>
+                    <button class="action-btn" id="batchUpdate">
+                        <i class="fas fa-edit"></i>
+                        批量更新
+                    </button>
+                </div>
+            </div>
+            
+            <div class="admin-content">
+                <div class="table-container">
+                    <table class="data-table" id="workstationTable">
+                        <thead>
+                            <tr>
+                                <th>工位编号</th>
+                                <th>状态</th>
+                                <th>使用人员</th>
+                                <th>所属部门</th>
+                                <th>更新时间</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="workstationTableBody">
+                            <!-- 数据将通过JavaScript动态生成 -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- 模态框 -->
+    <div class="modal" id="workstationModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="modalTitle">工位详情</h3>
+                <button class="modal-close" id="modalClose">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="modal-body">
+                <form id="workstationForm">
+                    <div class="form-group">
+                        <label for="wsId">工位编号</label>
+                        <input type="text" id="wsId" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="wsStatus">状态</label>
+                        <select id="wsStatus" required>
+                            <option value="空闲">空闲</option>
+                            <option value="占用">占用</option>
+                            <option value="维护中">维护中</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="wsUser">使用人员</label>
+                        <input type="text" id="wsUser">
+                    </div>
+                    <div class="form-group">
+                        <label for="wsDept">部门</label>
+                        <select id="wsDept">
+                            <option value="">请选择部门</option>
+                            <option value="市场部">市场部</option>
+                            <option value="供应链部">供应链部</option>
+                            <option value="财务法务部">财务法务部</option>
+                            <option value="人力资源部">人力资源部</option>
+                            <option value="外部合作项目组">外部合作项目组</option>
+                            <option value="研发部">研发部</option>
+                            <option value="行政及信息服务部">行政及信息服务部</option>
+                        </select>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" id="modalCancel">取消</button>
+                <button class="btn btn-primary" id="modalSave">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 批量更新模态框 -->
+    <div class="modal" id="batchUpdateModal">
+        <div class="modal-content batch-modal">
+            <div class="modal-header">
+                <h3>批量更新工位</h3>
+                <button class="modal-close" id="batchModalClose">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="batch-filter-section">
+                    <h4>筛选条件</h4>
+                    <div class="filter-grid">
+                        <div class="form-group">
+                            <label for="batchStatusFilter">状态筛选</label>
+                            <select id="batchStatusFilter">
+                                <option value="">全部状态</option>
+                                <option value="空闲">空闲</option>
+                                <option value="占用">占用</option>
+                                <option value="维护中">维护中</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="batchDeptFilter">部门筛选</label>
+                            <select id="batchDeptFilter">
+                                <option value="">全部部门</option>
+                                <option value="市场部">市场部</option>
+                                <option value="供应链部">供应链部</option>
+                                <option value="财务法务部">财务法务部</option>
+                                <option value="人力资源部">人力资源部</option>
+                                <option value="外部合作项目组">外部合作项目组</option>
+                                <option value="研发部">研发部</option>
+                                <option value="行政及信息服务部">行政及信息服务部</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="batchUserFilter">使用人员筛选</label>
+                            <textarea id="batchUserFilter" placeholder="请输入人员姓名，多个姓名用逗号分隔（如：张三,李四,王五）"></textarea>
+                        </div>
+                        <div class="form-group">
+                            <label for="batchIdRange">工位编号范围</label>
+                            <div class="range-inputs">
+                                <input type="text" id="batchIdStart" placeholder="起始编号">
+                                <span>至</span>
+                                <input type="text" id="batchIdEnd" placeholder="结束编号">
+                            </div>
+                        </div>
+                    </div>
+                    <button class="btn btn-secondary" id="applyFilter">应用筛选</button>
+                </div>
+                
+                <div class="batch-preview-section">
+                    <h4>预览筛选结果 (<span id="filteredCount">0</span> 个工位)</h4>
+                    <div class="filtered-workstations" id="filteredWorkstations">
+                        <!-- 筛选结果将在这里显示 -->
+                    </div>
+                </div>
+                
+                <div class="batch-update-section">
+                    <h4>批量更新设置</h4>
+                    <div class="update-grid">
+                        <div class="form-group">
+                            <label for="batchUpdateStatus">更新状态</label>
+                            <select id="batchUpdateStatus">
+                                <option value="">保持不变</option>
+                                <option value="空闲">空闲</option>
+                                <option value="占用">占用</option>
+                                <option value="维护中">维护中</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="batchUpdateDept">更新部门</label>
+                            <select id="batchUpdateDept">
+                                <option value="">保持不变</option>
+                                <option value="市场部">市场部</option>
+                                <option value="供应链部">供应链部</option>
+                                <option value="财务法务部">财务法务部</option>
+                                <option value="人力资源部">人力资源部</option>
+                                <option value="外部合作项目组">外部合作项目组</option>
+                                <option value="研发部">研发部</option>
+                                <option value="行政及信息服务部">行政及信息服务部</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="batchUpdateUser">清空使用人员</label>
+                            <div class="checkbox-wrapper">
+                                <input type="checkbox" id="batchUpdateUser">
+                                <label for="batchUpdateUser">清空所有使用人员</label>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label for="batchUpdateDeptClear">清空所有部门</label>
+                            <div class="checkbox-wrapper">
+                                <input type="checkbox" id="batchUpdateDeptClear">
+                                <label for="batchUpdateDeptClear">清空所有部门信息</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" id="batchModalCancel">取消</button>
+                <button class="btn btn-primary" id="batchModalConfirm">确认批量更新</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 提示框 -->
+    <div class="toast" id="toast"></div>
+
+    <!-- 加载指示器 -->
+    <div class="loading" id="loading">
+        <div class="loading-spinner"></div>
+        <span>加载中...</span>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html> 
